@@ -1,3 +1,4 @@
+
 # Digital Wallet & Payments Platform
 
 Java 21, Spring Boot 3, microservices with PostgreSQL, MySQL, Kafka, Redis and Qdrant. An AI support assistant (Spring AI + RAG) is added in a later phase.
@@ -27,3 +28,6 @@ wallet-platform/
   docs/adr/               architecture decision records
   .github/workflows/      CI
 ```
+
+# Digital-Wallet-Payment-Application
+
