@@ -1,0 +1,26 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: user-service
+  datasource:
+    url: ${USER_DB_URL:jdbc:mysql://localhost:3307/wallet_users}
+    username: ${USER_DB_USERNAME:wallet_user}
+    password: ${USER_DB_PASSWORD:change_me_mysql}
+  jpa:
+    hibernate:
+      ddl-auto: validate        # schema is owned by Flyway, never by Hibernate
+    open-in-view: false
+  flyway:
+    enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
