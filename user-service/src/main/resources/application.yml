@@ -24,3 +24,10 @@ management:
     health:
       probes:
         enabled: true
+
+logging:
+  file:
+    name: logs/user-service.log
+  level:
+    com.walletplatform: DEBUG
+    org.hibernate.SQL: DEBUG        
