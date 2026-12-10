@@ -1,5 +1,5 @@
 package com.walletplatform.user.exception;
 
-public class InvalidCredentialsException {
+public class InvalidCredentialsException extends RuntimeException {
     
 }
