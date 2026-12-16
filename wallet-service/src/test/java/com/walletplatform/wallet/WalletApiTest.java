@@ -88,7 +88,8 @@ class WalletApiTest {
         return "Bearer " + token;
     }
 
-    // ---------------------------------------------------------------- wallet creation
+    // ---------------------------------------------------------------- wallet
+    // creation
 
     @Test
     @DisplayName("First call creates an INR wallet with zero balance")
@@ -156,7 +157,7 @@ class WalletApiTest {
         List<Future<Integer>> results = new ArrayList<>();
         for (int i = 0; i < threads; i++) {
             results.add(pool.submit(() -> {
-                start.await();   // all threads fire at the same moment
+                start.await(); // all threads fire at the same moment
                 return mvc.perform(get("/api/v1/wallets/me").header("Authorization", auth))
                         .andReturn().getResponse().getStatus();
             }));
@@ -196,6 +197,13 @@ class WalletApiTest {
 
         mvc.perform(get("/api/v1/wallets/me").header("Authorization", bearer(expired)))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("Token for user id 0 (the funding wallet) is forbidden")
+    void fundingWalletIsNotReachableThroughTheApi() throws Exception {
+        mvc.perform(get("/api/v1/wallets/me").header("Authorization", bearer(validToken(0))))
+                .andExpect(status().isForbidden());
     }
 
     @Test
