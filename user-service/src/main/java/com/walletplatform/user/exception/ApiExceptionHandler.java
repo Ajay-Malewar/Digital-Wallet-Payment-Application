@@ -23,44 +23,38 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(ConflictException.class)
     ProblemDetail handleConflict(ConflictException ex) {
-
-        log.warn("ConflictException: {}", ex.getMessage(), ex);
-
+        log.warn("Conflict: {}", ex.getMessage());
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
     }
 
     @ExceptionHandler(InvalidCredentialsException.class)
     ProblemDetail handleInvalidCredentials(InvalidCredentialsException ex) {
-
+        // AuthService already logged the real reason; the response stays generic.
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, ex.getMessage());
-
     }
 
     @ExceptionHandler(Exception.class)
-    ProblemDetail handleException(Exception ex) {
-
-        log.error("Unhandled exception: {}", ex.getMessage(), ex);
-
-        return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred.");
+    ProblemDetail handleUnexpected(Exception ex) {
+        // Full stack trace goes to the log only; the client sees a generic message.
+        log.error("Unexpected error", ex);
+        return ProblemDetail.forStatusAndDetail(
+                HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred");
     }
 
-
+    @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(
-        MethodArgumentNotValidException ex, HttpHeaders headers, 
-        HttpStatus status, WebRequest request){
+            MethodArgumentNotValidException ex, HttpHeaders headers,
+            HttpStatusCode status, WebRequest request) {
 
-            Map<String,String> errors = new LinkedHashMap<>();
-            ex.getBindingResult().getFieldErrors()
-            .forEach(f -> errors.put(f.getField(), f.getDefaultMessage()));
+        Map<String, String> errors = new LinkedHashMap<>();
+        ex.getBindingResult().getFieldErrors()
+                .forEach(f -> errors.put(f.getField(), f.getDefaultMessage()));
 
-            ProblemDetail problem  = ex.getBody();
-                problem.setDetail("Validation failed.");
-                problem.setProperty("errors", errors);
+        ProblemDetail problem = ex.getBody();
+        problem.setDetail("Validation failed");
+        problem.setProperty("errors", errors);
 
-         log.warn("Validation failed for fields: {}", errors.keySet());
-         
-         return handleExceptionInternal(ex, problem, headers, status, request);
-
+        log.warn("Validation failed for fields: {}", errors.keySet());
+        return handleExceptionInternal(ex, problem, headers, status, request);
     }
-
 }
