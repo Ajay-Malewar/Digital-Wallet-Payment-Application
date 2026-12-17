@@ -6,7 +6,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 import com.walletplatform.wallet.domain.Wallet;
-import com.walletplatform.wallet.domain.WalletRepository;
+import com.walletplatform.wallet.repo.WalletRepository;
 
 @Service
 public class WalletService {

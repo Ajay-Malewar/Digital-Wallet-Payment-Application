@@ -1,4 +1,4 @@
-package com.walletplatform.wallet.domain;
+package com.walletplatform.wallet.enums;
 
 public enum EntryType {
     DEBIT,

@@ -3,6 +3,9 @@ package com.walletplatform.wallet.domain;
 import java.math.BigDecimal;
 import java.time.Instant;
 
+import com.walletplatform.wallet.enums.TransactionStatus;
+import com.walletplatform.wallet.enums.TransactionType;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
