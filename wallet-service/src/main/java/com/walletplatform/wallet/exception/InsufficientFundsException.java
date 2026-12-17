@@ -1,4 +1,4 @@
-package com.walletplatform.wallet.domain;
+package com.walletplatform.wallet.exception;
 
 public class InsufficientFundsException extends RuntimeException {
 
