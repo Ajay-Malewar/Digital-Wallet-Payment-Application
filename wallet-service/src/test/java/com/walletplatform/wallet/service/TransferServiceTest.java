@@ -103,14 +103,14 @@ class TransferServiceTest {
         List<Future<T>> futures = new ArrayList<>();
         for (Callable<T> job : jobs) {
             futures.add(pool.submit(() -> {
-                start.await();   // every thread fires at the same moment
+                start.await(); // every thread fires at the same moment
                 return job.call();
             }));
         }
         start.countDown();
         List<T> results = new ArrayList<>();
         for (Future<T> future : futures) {
-            results.add(future.get(60, TimeUnit.SECONDS));   // a deadlock would time out here
+            results.add(future.get(60, TimeUnit.SECONDS)); // a deadlock would time out here
         }
         pool.shutdown();
         return results;
@@ -157,7 +157,7 @@ class TransferServiceTest {
 
         assertThat(balanceOf(a)).isEqualByComparingTo("70.00");
         assertThat(balanceOf(b)).isEqualByComparingTo("30.00");
-        assertThat(response.senderBalanceAfter()).isEqualByComparingTo("70.00");
+        assertThat(response.balanceAfter()).isEqualByComparingTo("70.00");
         assertThat(response.status()).isEqualTo("COMPLETED");
         assertThat(response.type()).isEqualTo("TRANSFER");
         assertThat(response.createdAt()).isNotNull();
@@ -165,10 +165,21 @@ class TransferServiceTest {
         List<LedgerEntry> entries = ledger.findByTransactionId(response.transactionId());
         assertThat(entries).hasSize(2);
         LedgerEntry debit = entries.stream().filter(e -> e.getEntryType() == EntryType.DEBIT).findFirst().orElseThrow();
-        LedgerEntry credit = entries.stream().filter(e -> e.getEntryType() == EntryType.CREDIT).findFirst().orElseThrow();
+        LedgerEntry credit = entries.stream().filter(e -> e.getEntryType() == EntryType.CREDIT).findFirst()
+                .orElseThrow();
         assertThat(debit.getAmount()).isEqualByComparingTo(credit.getAmount());
         assertThat(debit.getBalanceAfter()).isEqualByComparingTo("70.00");
         assertThat(credit.getBalanceAfter()).isEqualByComparingTo("30.00");
+    }
+
+    @Test
+    @DisplayName("A top-up response shows the user's own balance, not the funding wallet's")
+    void topUpResponseShowsCallersBalance() {
+        long user = newUser();
+
+        TransferResponse response = transfers.topUp(user, key(), new TopUpRequest(money("75.00")));
+
+        assertThat(response.balanceAfter()).isEqualByComparingTo("75.00");
     }
 
     @Test

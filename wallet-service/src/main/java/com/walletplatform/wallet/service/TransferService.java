@@ -74,7 +74,8 @@ public class TransferService {
         Wallet funding = wallets.findBySystemAccountTrue()
                 .orElseThrow(() -> new IllegalStateException("Funding wallet is missing"));
         Wallet target = walletService.getOrCreate(userId);
-        // Every top-up has the funding wallet as sender, so the key must be scoped to the user.
+        // Every top-up has the funding wallet as sender, so the key must be scoped to
+        // the user.
         String scopedKey = "topup:" + userId + ":" + idempotencyKey;
         return run(funding.getId(), target.getId(), request.amount(), scopedKey, TransactionType.TOPUP);
     }
@@ -93,7 +94,8 @@ public class TransferService {
         try {
             return tx.execute(status -> execute(fromId, toId, amount, key, type, hash));
         } catch (DataIntegrityViolationException race) {
-            // Safety net: the database's unique key rejected a duplicate that slipped past the checks.
+            // Safety net: the database's unique key rejected a duplicate that slipped past
+            // the checks.
             // The original has committed by now, so return its result.
             log.debug("Duplicate idempotency key caught by the database");
             return tx.execute(status -> replay(fromId, key, hash).orElseThrow(() -> race));
@@ -115,7 +117,8 @@ public class TransferService {
         if (from == null) {
             throw new WalletNotFoundException("Sender wallet not found");
         }
-        // The funding wallet is treated as nonexistent for receivers, so ids cannot be probed.
+        // The funding wallet is treated as nonexistent for receivers, so ids cannot be
+        // probed.
         if (to == null || (type == TransactionType.TRANSFER && to.isSystemAccount())) {
             throw new WalletNotFoundException("Receiver wallet not found");
         }
@@ -139,37 +142,49 @@ public class TransferService {
         }
 
         // 4. Move the money. debit() throws InsufficientFundsException on overdraft,
-        //    before anything is written, and the transaction rolls back.
+        // before anything is written, and the transaction rolls back.
         from.debit(amount);
         to.credit(amount);
 
-        // 5. Record it: the transaction row, then one DEBIT and one CREDIT ledger entry.
+        // 5. Record it: the transaction row, then one DEBIT and one CREDIT ledger
+        // entry.
         Transaction txn = transactions.saveAndFlush(new Transaction(key, fromId, toId, amount, type, hash));
-        em.refresh(txn);   // reads created_at, which the database fills in
+        em.refresh(txn); // reads created_at, which the database fills in
         ledger.save(new LedgerEntry(txn.getId(), fromId, EntryType.DEBIT, amount, from.getBalance()));
         ledger.save(new LedgerEntry(txn.getId(), toId, EntryType.CREDIT, amount, to.getBalance()));
 
         log.info("Transfer completed: txnId={}, type={}, fromWalletId={}, toWalletId={}",
                 txn.getId(), type, fromId, toId);
-        return TransferResponse.from(txn, from.getBalance());
+
+        // The response always shows the caller's own balance: the receiver for a
+        // top-up, the sender otherwise.
+        BigDecimal callerBalance = (type == TransactionType.TOPUP) ? to.getBalance() : from.getBalance();
+        return TransferResponse.from(txn, callerBalance);
     }
 
-    /** Finds an earlier transaction with the same sender and key, and checks it was the same request. */
+    /**
+     * Finds an earlier transaction with the same sender and key, and checks it was
+     * the same request.
+     */
     private Optional<TransferResponse> replay(Long fromId, String key, String hash) {
         return transactions.findByFromWalletIdAndIdempotencyKey(fromId, key).map(existing -> {
             if (!hash.equals(existing.getRequestHash())) {
                 throw new IdempotencyKeyReuseException();
             }
-            BigDecimal senderBalanceAfter = ledger.findByTransactionId(existing.getId()).stream()
-                    .filter(entry -> entry.getEntryType() == EntryType.DEBIT)
+            EntryType callerSide = (existing.getType() == TransactionType.TOPUP) ? EntryType.CREDIT : EntryType.DEBIT;
+            BigDecimal balanceAfter = ledger.findByTransactionId(existing.getId()).stream()
+                    .filter(entry -> entry.getEntryType() == callerSide)
                     .findFirst()
                     .map(LedgerEntry::getBalanceAfter)
                     .orElseThrow(() -> new IllegalStateException("Ledger entry missing for transaction"));
-            return TransferResponse.from(existing, senderBalanceAfter);
+            return TransferResponse.from(existing, balanceAfter);
         });
     }
 
-    /** SHA-256 of the parts that define a request. The same key with different parts is rejected. */
+    /**
+     * SHA-256 of the parts that define a request. The same key with different parts
+     * is rejected.
+     */
     private static String requestHash(TransactionType type, Long toId, BigDecimal amount) {
         String canonical = type + "|" + toId + "|" + amount.setScale(2, RoundingMode.UNNECESSARY).toPlainString();
         try {

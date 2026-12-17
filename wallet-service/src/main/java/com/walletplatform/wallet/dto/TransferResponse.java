@@ -12,10 +12,10 @@ public record TransferResponse(
         BigDecimal amount,
         String type,
         String status,
-        BigDecimal senderBalanceAfter,
+        BigDecimal balanceAfter,
         Instant createdAt) {
 
-    public static TransferResponse from(Transaction txn, BigDecimal senderBalanceAfter) {
+    public static TransferResponse from(Transaction txn, BigDecimal balanceAfter) {
         return new TransferResponse(
                 txn.getId(),
                 txn.getFromWalletId(),
@@ -23,7 +23,7 @@ public record TransferResponse(
                 txn.getAmount(),
                 txn.getType().name(),
                 txn.getStatus().name(),
-                senderBalanceAfter,
+                balanceAfter,
                 txn.getCreatedAt());
     }
 }
