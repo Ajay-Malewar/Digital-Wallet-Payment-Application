@@ -18,15 +18,15 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import com.walletplatform.wallet.domain.EntryType;
+import com.walletplatform.wallet.enums.EntryType;
 import com.walletplatform.wallet.domain.LedgerEntry;
-import com.walletplatform.wallet.domain.LedgerEntryRepository;
+import com.walletplatform.wallet.repo.LedgerEntryRepository;
 import com.walletplatform.wallet.domain.Transaction;
-import com.walletplatform.wallet.domain.TransactionRepository;
-import com.walletplatform.wallet.domain.TransactionStatus;
-import com.walletplatform.wallet.domain.TransactionType;
+import com.walletplatform.wallet.repo.TransactionRepository;
+import com.walletplatform.wallet.enums.TransactionStatus;
+import com.walletplatform.wallet.enums.TransactionType;
 import com.walletplatform.wallet.domain.Wallet;
-import com.walletplatform.wallet.domain.WalletRepository;
+import com.walletplatform.wallet.repo.WalletRepository;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)

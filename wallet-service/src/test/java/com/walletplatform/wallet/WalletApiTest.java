@@ -37,7 +37,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 import com.jayway.jsonpath.JsonPath;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
-import com.walletplatform.wallet.domain.WalletRepository;
+import com.walletplatform.wallet.repo.WalletRepository;
 
 @SpringBootTest(properties = "app.jwt.secret=" + WalletApiTest.SECRET)
 @AutoConfigureMockMvc
