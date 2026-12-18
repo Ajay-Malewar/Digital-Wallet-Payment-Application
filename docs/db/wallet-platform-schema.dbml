@@ -1,0 +1,139 @@
+// Digital Wallet & Payments Platform - database design (DBML)
+// Paste this file into https://dbdiagram.io (Go to App > paste into the left editor).
+//
+// Source of truth: the Flyway migrations
+//   user-service   V1__create_users.sql
+//   wallet-service V1__wallet_ledger_outbox.sql, V2__wallet_currency_varchar.sql, V3__transfer_schema.sql
+// If a migration changes, update this file in the same pull request.
+
+Project wallet_platform {
+  database_type: 'MySQL (user-service) + PostgreSQL (wallet-service)'
+  Note: 'Two databases, one per service. No foreign keys cross the database boundary.'
+}
+
+// =====================================================================
+// MySQL 8.4, database wallet_users  (owned by user-service)
+// =====================================================================
+
+Table users {
+  id bigint [pk, increment]
+  email varchar(255) [not null, unique, note: 'stored lowercase']
+  phone varchar(20) [not null, unique]
+  password_hash varchar(100) [not null, note: 'BCrypt hash (60 chars), never the password']
+  full_name varchar(150) [not null]
+  kyc_status varchar(20) [not null, default: 'PENDING']
+  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
+
+  Note: 'MySQL. Written by user-service only.'
+}
+
+Table kyc_records {
+  id bigint [pk, increment]
+  user_id bigint [not null]
+  document_type varchar(30) [not null]
+  document_ref varchar(100) [not null]
+  status varchar(20) [not null, default: 'SUBMITTED']
+  submitted_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
+
+  Note: 'MySQL. Not used by the API yet (KYC feature comes later).'
+}
+
+Ref fk_kyc_user: kyc_records.user_id > users.id
+
+// =====================================================================
+// PostgreSQL 16, database wallet_ledger  (owned by wallet-service)
+// =====================================================================
+
+Table wallets {
+  id bigint [pk, increment]
+  user_id bigint [not null, unique, note: 'users.id from MySQL. LOGICAL link only, there is no foreign key across databases. user_id 0 = system funding wallet.']
+  currency varchar(3) [not null, default: 'INR']
+  balance numeric(19,2) [not null, default: 0, note: 'CHECK (system_account OR balance >= 0). Only the funding wallet may go negative.']
+  status varchar(20) [not null, default: 'ACTIVE', note: 'ACTIVE or FROZEN']
+  version bigint [not null, default: 0, note: 'optimistic locking counter']
+  created_at timestamptz [not null, default: `now()`]
+  system_account boolean [not null, default: false, note: 'true only for the funding wallet']
+
+  Note: 'PostgreSQL. One wallet per user. Balance changes only inside a transfer transaction.'
+}
+
+Table transactions {
+  id bigint [pk, increment]
+  idempotency_key varchar(100) [not null, note: 'unique together with from_wallet_id']
+  from_wallet_id bigint [not null]
+  to_wallet_id bigint [not null]
+  amount numeric(19,2) [not null, note: 'CHECK (amount > 0)']
+  status varchar(20) [not null, note: 'COMPLETED, HELD or FAILED']
+  created_at timestamptz [not null, default: `now()`]
+  type varchar(20) [not null, default: 'TRANSFER', note: 'TRANSFER or TOPUP']
+  request_hash varchar(64) [note: 'SHA-256 of type, receiver and amount. Detects a reused key with a different request.']
+
+  indexes {
+    (from_wallet_id, idempotency_key) [unique, name: 'uq_txn_wallet_idempotency']
+  }
+
+  Note: 'PostgreSQL. One row per completed money movement. CHECK (from_wallet_id <> to_wallet_id).'
+}
+
+Table ledger_entries {
+  id bigint [pk, increment]
+  transaction_id bigint [not null]
+  wallet_id bigint [not null]
+  entry_type varchar(6) [not null, note: 'DEBIT or CREDIT']
+  amount numeric(19,2) [not null, note: 'CHECK (amount > 0)']
+  balance_after numeric(19,2) [not null, note: 'wallet balance right after this entry']
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (wallet_id, created_at) [name: 'idx_ledger_wallet_created', note: 'created_at DESC']
+  }
+
+  Note: 'PostgreSQL. Double-entry ledger: every transaction has exactly one DEBIT and one CREDIT of equal amount. Never updated or deleted.'
+}
+
+Table outbox_events {
+  id bigint [pk, increment]
+  aggregate_id varchar(100) [not null]
+  event_type varchar(100) [not null]
+  payload jsonb [not null]
+  published boolean [not null, default: false]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (published, id) [name: 'idx_outbox_unpublished', note: 'partial index WHERE published = false']
+  }
+
+  Note: 'PostgreSQL. Not used yet. Phase 4: events saved in the same transaction as the transfer, then published to Kafka.'
+}
+
+Table audit_log {
+  id bigint [pk, increment]
+  actor varchar(100) [not null]
+  action varchar(100) [not null]
+  entity varchar(100) [not null]
+  details jsonb
+  created_at timestamptz [not null, default: `now()`]
+
+  Note: 'PostgreSQL. Not used yet.'
+}
+
+Ref fk_txn_from: transactions.from_wallet_id > wallets.id
+Ref fk_txn_to: transactions.to_wallet_id > wallets.id
+Ref fk_ledger_txn: ledger_entries.transaction_id > transactions.id
+Ref fk_ledger_wallet: ledger_entries.wallet_id > wallets.id
+
+// Logical link across the two databases (NOT a real foreign key, drawn so the diagram shows the relationship).
+Ref logical_user_to_wallet: wallets.user_id - users.id
+
+TableGroup mysql_user_service {
+  users
+  kyc_records
+}
+
+TableGroup postgres_wallet_service {
+  wallets
+  transactions
+  ledger_entries
+  outbox_events
+  audit_log
+}
