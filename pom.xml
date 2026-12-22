@@ -18,9 +18,10 @@
   <packaging>pom</packaging>
   <name>wallet-platform</name>
 
-  <modules>
+    <modules>
     <module>user-service</module>
     <module>wallet-service</module>
+    <module>notification-service</module>
   </modules>
 
   <properties>
