@@ -14,6 +14,26 @@ spring:
     open-in-view: false
   flyway:
     enabled: true
+    spring:
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        enable.idempotence: true
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 10000
+        max.block.ms: 5000
+
+app:
+  outbox:
+    topic: wallet.transfers.v1
+    relay:
+      enabled: true
+      interval-ms: 1000
+      batch-size: 50
 
 management:
   endpoints:
