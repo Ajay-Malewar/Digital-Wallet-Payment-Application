@@ -25,7 +25,7 @@ public class WalletController {
 
     @GetMapping("/me")
     public WalletResponse me(@AuthenticationPrincipal Jwt jwt) {
-        Long userId = Long.valueOf(jwt.getSubject());
+        Long userId = AuthenticatedUser.id(jwt);
         log.debug("GET /api/v1/wallets/me userId={}", userId);
         return WalletResponse.from(wallets.getOrCreate(userId));
     }
