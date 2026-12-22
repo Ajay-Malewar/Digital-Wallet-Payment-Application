@@ -137,3 +137,19 @@ TableGroup postgres_wallet_service {
   outbox_events
   audit_log
 }
+
+
+Table notifications {
+  id bigint [pk, increment]
+  transaction_id bigint [not null]
+  user_id bigint [not null, note: 'logical link to users.id in MySQL']
+  kind varchar(20) [not null, note: 'SENT, RECEIVED or TOPUP']
+  message varchar(255) [not null]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (transaction_id, user_id) [unique, name: 'uq_notification_txn_user']
+    (user_id, id) [name: 'idx_notifications_user']
+  }
+  Note: 'PostgreSQL database wallet_notifications, owned by notification-service.'
+}

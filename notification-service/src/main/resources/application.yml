@@ -1,0 +1,45 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    name: notification-service
+  datasource:
+    url: ${NOTIFICATION_DB_URL:jdbc:postgresql://localhost:5432/wallet_notifications}
+    username: ${NOTIFICATION_DB_USERNAME:wallet_user}
+    password: ${NOTIFICATION_DB_PASSWORD:change_me_postgres}
+  flyway:
+    enabled: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: notification-service
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+    listener:
+      concurrency: 3
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+app:
+  notifications:
+    topic: wallet.transfers.v1
+    retry:
+      backoff-ms: 1000
+      max-retries: 3
+
+logging:
+  file:
+    name: logs/notification-service.log
+  level:
+    com.walletplatform: DEBUG
