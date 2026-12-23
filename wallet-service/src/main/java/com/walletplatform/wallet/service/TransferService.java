@@ -46,17 +46,20 @@ public class TransferService {
     private final TransactionRepository transactions;
     private final LedgerEntryRepository ledger;
     private final TransactionTemplate tx;
+    private final OutboxService outbox;
 
     @PersistenceContext
     private EntityManager em;
 
     public TransferService(WalletService walletService, WalletRepository wallets,
-            TransactionRepository transactions, LedgerEntryRepository ledger, TransactionTemplate tx) {
+            TransactionRepository transactions, LedgerEntryRepository ledger,
+            TransactionTemplate tx, OutboxService outbox) {
         this.walletService = walletService;
         this.wallets = wallets;
         this.transactions = transactions;
         this.ledger = ledger;
         this.tx = tx;
+        this.outbox = outbox;
     }
 
     /** Sends money from the caller's wallet to another wallet. */
@@ -152,6 +155,8 @@ public class TransferService {
         em.refresh(txn); // reads created_at, which the database fills in
         ledger.save(new LedgerEntry(txn.getId(), fromId, EntryType.DEBIT, amount, from.getBalance()));
         ledger.save(new LedgerEntry(txn.getId(), toId, EntryType.CREDIT, amount, to.getBalance()));
+
+        outbox.recordTransferCompleted(txn, from, to); // same transaction as the money movement
 
         log.info("Transfer completed: txnId={}, type={}, fromWalletId={}, toWalletId={}",
                 txn.getId(), type, fromId, toId);

@@ -38,6 +38,10 @@ import com.walletplatform.wallet.repo.LedgerEntryRepository;
 import com.walletplatform.wallet.repo.TransactionRepository;
 import com.walletplatform.wallet.repo.WalletRepository;
 
+import com.jayway.jsonpath.JsonPath;
+import com.walletplatform.wallet.domain.OutboxEvent;
+import com.walletplatform.wallet.repo.OutboxEventRepository;
+
 @SpringBootTest
 @Testcontainers
 class TransferServiceTest {
@@ -62,6 +66,9 @@ class TransferServiceTest {
 
     @Autowired
     LedgerEntryRepository ledger;
+
+    @Autowired
+    OutboxEventRepository outbox;
 
     // ---------------------------------------------------------------- helpers
 
@@ -95,6 +102,12 @@ class TransferServiceTest {
 
     private TransferResponse send(long fromUser, long toUser, String amount, String key) {
         return transfers.transfer(fromUser, key, new TransferRequest(walletId(toUser), money(amount)));
+    }
+
+    private List<OutboxEvent> eventsFor(Long transactionId) {
+        return outbox.findAll().stream()
+                .filter(e -> e.getAggregateId().equals(String.valueOf(transactionId)))
+                .toList();
     }
 
     private static <T> List<T> runTogether(List<Callable<T>> jobs) throws Exception {
@@ -364,5 +377,69 @@ class TransferServiceTest {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         assertThat(total).isEqualByComparingTo("0");
+    }
+
+    @Test
+    @DisplayName("A transfer saves one TransferCompleted event with the right payload, not yet published")
+    void transferWritesOneOutboxEvent() {
+        long a = newUser();
+        long b = newUser();
+        fund(a, "100.00");
+
+        TransferResponse response = send(a, b, "30.00", key());
+
+        List<OutboxEvent> events = eventsFor(response.transactionId());
+        assertThat(events).hasSize(1);
+        OutboxEvent event = events.get(0);
+        assertThat(event.getEventType()).isEqualTo("TransferCompleted");
+        assertThat(event.isPublished()).isFalse();
+        String payload = event.getPayload();
+        assertThat(((Number) JsonPath.read(payload, "$.transactionId")).longValue())
+                .isEqualTo(response.transactionId());
+        assertThat(JsonPath.<String>read(payload, "$.transactionType")).isEqualTo("TRANSFER");
+        assertThat(((Number) JsonPath.read(payload, "$.fromUserId")).longValue()).isEqualTo(a);
+        assertThat(((Number) JsonPath.read(payload, "$.toUserId")).longValue()).isEqualTo(b);
+        assertThat(JsonPath.<Number>read(payload, "$.amount").doubleValue()).isEqualTo(30.0);
+        assertThat(JsonPath.<String>read(payload, "$.currency")).isEqualTo("INR");
+    }
+
+    @Test
+    @DisplayName("A top-up event has no sender user, so the funding wallet is not revealed")
+    void topUpEventHidesFundingWallet() {
+        long user = newUser();
+
+        TransferResponse response = transfers.topUp(user, key(), new TopUpRequest(money("40.00")));
+
+        OutboxEvent event = eventsFor(response.transactionId()).get(0);
+        assertThat(JsonPath.<String>read(event.getPayload(), "$.transactionType")).isEqualTo("TOPUP");
+        assertThat(JsonPath.<Object>read(event.getPayload(), "$.fromUserId")).isNull();
+        assertThat(((Number) JsonPath.read(event.getPayload(), "$.toUserId")).longValue()).isEqualTo(user);
+    }
+
+    @Test
+    @DisplayName("A failed transfer saves no event")
+    void failedTransferWritesNoEvent() {
+        long a = newUser();
+        long b = newUser();
+        fund(a, "10.00");
+        long before = outbox.count();
+
+        assertThatThrownBy(() -> send(a, b, "10.01", key())).isInstanceOf(InsufficientFundsException.class);
+
+        assertThat(outbox.count()).isEqualTo(before);
+    }
+
+    @Test
+    @DisplayName("Repeating a request with the same key does not save a second event")
+    void replayWritesNoSecondEvent() {
+        long a = newUser();
+        long b = newUser();
+        fund(a, "100.00");
+        String key = key();
+
+        TransferResponse first = send(a, b, "30.00", key);
+        send(a, b, "30.00", key);
+
+        assertThat(eventsFor(first.transactionId())).hasSize(1);
     }
 }
