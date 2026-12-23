@@ -61,12 +61,20 @@ function Wait-ForNotifications([long]$transactionId, [int]$expected) {
 }
 
 try {
-    Write-Host "== Health =="
+        Write-Host "== Health =="
     foreach ($service in @(@("user-service", $UserUrl), @("wallet-service", $WalletUrl), @("notification-service", $NotificationUrl))) {
-        $health = Invoke-RestMethod -Uri "$($service[1])/actuator/health"
-        Check "$($service[0]) is UP" ($health.status -eq "UP")
+        try {
+            $health = Invoke-RestMethod -Uri "$($service[1])/actuator/health" -TimeoutSec 5
+            Check "$($service[0]) is UP" ($health.status -eq "UP")
+        } catch {
+            Check "$($service[0]) is UP" $false "(cannot reach $($service[1]))"
+        }
     }
-
+    if ($script:failures -gt 0) {
+        Write-Host "`nStart every service first (see README), then run this again." -ForegroundColor Yellow
+        exit 1
+    }
+    
     Write-Host "== Users and wallets =="
     $a = New-TestUser "a"
     $b = New-TestUser "b"
