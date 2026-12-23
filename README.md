@@ -29,5 +29,23 @@ wallet-platform/
   .github/workflows/      CI
 ```
 
+## Run everything locally
+| Service | Port | Database |
+|---|---|---|
+| user-service | 8081 | MySQL `wallet_users` |
+| wallet-service | 8082 | PostgreSQL `wallet_ledger` |
+| notification-service | 8083 | PostgreSQL `wallet_notifications` |
+
+1. `docker compose up -d`
+2. Start each service in its own terminal with its database password set
+   (`USER_DB_PASSWORD`, `WALLET_DB_PASSWORD`, `NOTIFICATION_DB_PASSWORD`):
+   `mvn -pl <service> spring-boot:run`
+3. Check everything works end to end: `.\scripts\smoke-test.ps1`
+4. API requests: import `docs/postman/Wallet-Platform.postman_collection.json`.
+
+Tests: `mvn -B verify` (needs Docker for Testcontainers).
+
+
+
 # Digital-Wallet-Payment-Application
 
