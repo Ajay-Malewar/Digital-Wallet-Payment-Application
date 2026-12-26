@@ -7,7 +7,6 @@
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <!-- Use the latest 3.5.x patch release when you build -->
     <version>3.5.16</version>
     <relativePath/>
   </parent>
@@ -18,7 +17,7 @@
   <packaging>pom</packaging>
   <name>wallet-platform</name>
 
-    <modules>
+  <modules>
     <module>user-service</module>
     <module>wallet-service</module>
     <module>notification-service</module>
@@ -26,9 +25,8 @@
 
   <properties>
     <java.version>21</java.version>
-    <testcontainers.version>1.21.4</testcontainers.version>
+    <testcontainers.version>1.21.4</testcontainers.version>   <!-- keep your own value if it differs -->
   </properties>
-
 
   <build>
     <pluginManagement>
@@ -52,9 +50,4 @@
       </plugin>
     </plugins>
   </build>
-
-
-
-
-
 </project>
