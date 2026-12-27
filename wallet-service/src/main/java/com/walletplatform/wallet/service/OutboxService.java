@@ -4,13 +4,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ObjectMapper;
 import com.walletplatform.wallet.domain.OutboxEvent;
 import com.walletplatform.wallet.domain.Transaction;
 import com.walletplatform.wallet.domain.Wallet;
 import com.walletplatform.wallet.event.TransferCompletedEvent;
 import com.walletplatform.wallet.repo.OutboxEventRepository;
+
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class OutboxService {
@@ -18,16 +19,13 @@ public class OutboxService {
     public static final String TRANSFER_COMPLETED = "TransferCompleted";
 
     private final OutboxEventRepository events;
-    private final ObjectMapper mapper;
-    
+    private final JsonMapper mapper;
 
-
-    public OutboxService(OutboxEventRepository events, ObjectMapper mapper) {
+    public OutboxService(OutboxEventRepository events, JsonMapper mapper) {
         this.events = events;
         this.mapper = mapper;
     }
 
-    
     /**
      * Saves the event in the CALLER's database transaction. If the transfer rolls back, so does the event;
      * if it commits, the event is committed with it. MANDATORY makes a call outside a transaction fail loudly.
