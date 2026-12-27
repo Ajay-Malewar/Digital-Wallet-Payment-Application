@@ -4,8 +4,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.walletplatform.wallet.domain.OutboxEvent;
 import com.walletplatform.wallet.domain.Transaction;
 import com.walletplatform.wallet.domain.Wallet;
@@ -47,7 +47,7 @@ public class OutboxService {
         try {
             String payload = mapper.writeValueAsString(event);
             events.save(new OutboxEvent(String.valueOf(txn.getId()), TRANSFER_COMPLETED, payload));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             // Roll the whole transfer back rather than complete it without its event.
             throw new IllegalStateException("Could not serialize event", e);
         }

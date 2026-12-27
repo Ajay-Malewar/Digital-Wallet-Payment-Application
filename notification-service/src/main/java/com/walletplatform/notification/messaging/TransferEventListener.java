@@ -9,8 +9,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.walletplatform.notification.event.TransferCompletedEvent;
 import com.walletplatform.notification.exception.InvalidEventException;
 import com.walletplatform.notification.service.NotificationService;
@@ -50,7 +50,7 @@ public class TransferEventListener {
         TransferCompletedEvent event;
         try {
             event = mapper.readValue(json, TransferCompletedEvent.class);
-        } catch (JsonProcessingException | IllegalArgumentException e) {
+        } catch (JacksonException | IllegalArgumentException e) {
             throw new InvalidEventException("Event payload is not valid JSON");
         }
         if (event == null || !event.isValid()) {
