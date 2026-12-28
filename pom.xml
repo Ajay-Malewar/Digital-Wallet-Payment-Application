@@ -47,6 +47,9 @@
         <artifactId>maven-surefire-plugin</artifactId>
         <configuration>
           <argLine>-Duser.timezone=UTC</argLine>
+          <environmentVariables>
+  <APP_JWT_SECRET>test-only-secret-not-for-real-use-1234567890</APP_JWT_SECRET>
+</environmentVariables>
         </configuration>
       </plugin>
     </plugins>

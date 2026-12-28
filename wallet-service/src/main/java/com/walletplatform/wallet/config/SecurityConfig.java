@@ -21,31 +21,31 @@ import org.springframework.security.web.SecurityFilterChain;
 @EnableWebSecurity
 public class SecurityConfig {
 
-    @Bean
-    SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-        http
-                .csrf(csrf -> csrf.disable())
-                .sessionManagement(session -> session
-                        .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
-                        .anyRequest().authenticated())
-                .oauth2ResourceServer(oauth2 -> oauth2
-                        .jwt(Customizer.withDefaults()));
+        @Bean
+        SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+                http
+                                .csrf(csrf -> csrf.disable())
+                                .sessionManagement(session -> session
+                                                .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                                .authorizeHttpRequests(auth -> auth
+                                                .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
+                                                .anyRequest().authenticated())
+                                .oauth2ResourceServer(oauth2 -> oauth2
+                                                .jwt(Customizer.withDefaults()));
 
-        return http.build();
-    }
-
-    @Bean
-    JwtDecoder jwtDecoder(
-            @Value("${app.jwt.secret:dev-only-secret-change-me-use-32-plus-bytes!!}") String secret) {
-        byte[] bytes = secret.getBytes(StandardCharsets.UTF_8);
-        if (bytes.length < 32) {
-            throw new IllegalStateException("JWT secret must be at least 32 bytes for HS256");
+                return http.build();
         }
-        SecretKey key = new SecretKeySpec(bytes, "HmacSHA256");
-        return NimbusJwtDecoder.withSecretKey(key)
-                .macAlgorithm(MacAlgorithm.HS256)
-                .build();
-    }
+
+        @Bean
+        JwtDecoder jwtDecoder(
+                        @Value("${app.jwt.secret}") String secret) {
+                byte[] bytes = secret.getBytes(StandardCharsets.UTF_8);
+                if (bytes.length < 32) {
+                        throw new IllegalStateException("JWT secret must be at least 32 bytes for HS256");
+                }
+                SecretKey key = new SecretKeySpec(bytes, "HmacSHA256");
+                return NimbusJwtDecoder.withSecretKey(key)
+                                .macAlgorithm(MacAlgorithm.HS256)
+                                .build();
+        }
 }

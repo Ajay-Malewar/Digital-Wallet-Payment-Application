@@ -28,11 +28,12 @@ ollama pull nomic-embed-text
 
 ## Run locally
 1. Copy the env file and edit the passwords: `cp .env.example .env`
-2. Start the infrastructure: `docker compose up -d`
-3. Start each service in its own terminal: `mvn -pl <service> spring-boot:run`
+2. Set `APP_JWT_SECRET` to a random value of 32+ characters. user-service, wallet-service and assistant-service need the same value and will not start without it.
+3. Start the infrastructure: `docker compose up -d`
+4. Start each service in its own terminal: `mvn -pl <service> spring-boot:run`
    (`user-service`, `wallet-service`, `notification-service`, `assistant-service`, `api-gateway`)
-4. Check the wallet flow end to end: `.\scripts\smoke-test.ps1`
-5. API requests: import `docs/postman/Wallet-Platform.postman_collection.json` and use **Run collection**.
+5. Check the wallet flow end to end: `.\scripts\smoke-test.ps1`
+6. API requests: import `docs/postman/Wallet-Platform.postman_collection.json` and use **Run collection**.
 
 The default DB passwords in `application.yml` match `.env.example`. If you change them, set `USER_DB_PASSWORD`, `WALLET_DB_PASSWORD` or `NOTIFICATION_DB_PASSWORD` in that service's terminal.
 
