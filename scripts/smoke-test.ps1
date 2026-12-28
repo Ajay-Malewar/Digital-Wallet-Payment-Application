@@ -1,11 +1,15 @@
 <#
   End-to-end smoke test: register -> top-up -> transfer -> notifications.
-  Needs: docker compose up, plus user-service (8081), wallet-service (8082) and notification-service (8083) running.
+  Needs: docker compose up, plus user-service (8081), wallet-service (8082) and notification-service (8083)
+  and api-gateway (8084) running. User and wallet API calls go through the gateway.
   Usage:  .\scripts\smoke-test.ps1
 #>
 param(
-    [string]$UserUrl = "http://localhost:8081",
-    [string]$WalletUrl = "http://localhost:8082",
+    [string]$UserUrl = "http://localhost:8084",
+    [string]$WalletUrl = "http://localhost:8084",
+    [string]$GatewayUrl = "http://localhost:8084",
+    [string]$UserHealthUrl = "http://localhost:8081",
+    [string]$WalletHealthUrl = "http://localhost:8082",
     [string]$NotificationUrl = "http://localhost:8083",
     [string]$PostgresContainer = "wallet-postgres",
     [int]$WaitSeconds = 30
@@ -61,8 +65,8 @@ function Wait-ForNotifications([long]$transactionId, [int]$expected) {
 }
 
 try {
-        Write-Host "== Health =="
-    foreach ($service in @(@("user-service", $UserUrl), @("wallet-service", $WalletUrl), @("notification-service", $NotificationUrl))) {
+    Write-Host "== Health =="
+    foreach ($service in @(@("api-gateway", $GatewayUrl), @("user-service", $UserHealthUrl), @("wallet-service", $WalletHealthUrl), @("notification-service", $NotificationUrl))) {
         try {
             $health = Invoke-RestMethod -Uri "$($service[1])/actuator/health" -TimeoutSec 5
             Check "$($service[0]) is UP" ($health.status -eq "UP")

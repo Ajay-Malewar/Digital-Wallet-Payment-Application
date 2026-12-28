@@ -7,11 +7,11 @@
   "variable": [
     {
       "key": "userBaseUrl",
-      "value": "http://localhost:8081"
+      "value": "http://localhost:8084"
     },
     {
       "key": "walletBaseUrl",
-      "value": "http://localhost:8082"
+      "value": "http://localhost:8084"
     },
     {
       "key": "email",
@@ -40,6 +40,46 @@
     {
       "key": "walletId",
       "value": ""
+    },
+    {
+      "key": "email2",
+      "value": ""
+    },
+    {
+      "key": "phone2",
+      "value": ""
+    },
+    {
+      "key": "tokenB",
+      "value": ""
+    },
+    {
+      "key": "walletIdB",
+      "value": ""
+    },
+    {
+      "key": "idemKey",
+      "value": ""
+    },
+    {
+      "key": "topupTxnId",
+      "value": ""
+    },
+    {
+      "key": "transferTxnId",
+      "value": ""
+    },
+    {
+      "key": "gatewayUrl",
+      "value": "http://localhost:8084"
+    },
+    {
+      "key": "userServiceUrl",
+      "value": "http://localhost:8081"
+    },
+    {
+      "key": "walletServiceUrl",
+      "value": "http://localhost:8082"
     }
   ],
   "item": [
@@ -51,16 +91,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": {
-              "raw": "{{userBaseUrl}}/actuator/health",
-              "host": [
-                "{{userBaseUrl}}"
-              ],
-              "path": [
-                "actuator",
-                "health"
-              ]
-            },
+            "url": "{{userServiceUrl}}/actuator/health",
             "description": "Public endpoint. Proves the service and database connection are up.",
             "auth": {
               "type": "noauth"
@@ -1119,6 +1150,1288 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5 - Transfers (run folders 1 and 4 first; both services running)",
+      "item": [
+        {
+          "name": "5.1 Register a second user (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{userBaseUrl}}/api/v1/auth/register",
+              "host": [
+                "{{userBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email2}}\",\n  \"phone\": \"{{phone2}}\",\n  \"password\": \"Str0ngPass!\",\n  \"fullName\": \"Ravi Kumar\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('email2', 'ravi.' + Date.now() + '@example.com');",
+                  "pm.collectionVariables.set('phone2', '+91' + Math.floor(6000000000 + Math.random() * 3999999999));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.2 Log in the second user (200) - saves tokenB",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{userBaseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{userBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email2}}\",\n  \"password\": \"Str0ngPass!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('tokenB', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.3 Second user's wallet (200) - saves walletIdB",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{walletBaseUrl}}/api/v1/wallets/me",
+              "host": [
+                "{{walletBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "wallets",
+                "me"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenB}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Starts empty', () => pm.expect(pm.response.json().balance).to.eql(0));",
+                  "pm.collectionVariables.set('walletIdB', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.4 Top up user 1 with 500.00 (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idemKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{walletBaseUrl}}/api/v1/wallets/me/topup",
+              "host": [
+                "{{walletBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "wallets",
+                "me",
+                "topup"
+              ]
+            },
+            "description": "DEMO endpoint. Disabled in production with APP_TOPUP_ENABLED=false.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 500.00\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('idemKey', 'topup-' + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Type is TOPUP', () => pm.expect(json.type).to.eql('TOPUP'));",
+                  "pm.test('Shows the caller own balance', () => pm.expect(json.balanceAfter).to.eql(500));",
+                  "pm.collectionVariables.set('topupTxnId', json.transactionId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.5 Same top-up key again - replay (201, same transaction)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idemKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{walletBaseUrl}}/api/v1/wallets/me/topup",
+              "host": [
+                "{{walletBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "wallets",
+                "me",
+                "topup"
+              ]
+            },
+            "description": "Sends the same Idempotency-Key as 5.4. Money must move only once.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 500.00\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Same transaction id', () => pm.expect(pm.response.json().transactionId).to.eql(Number(pm.collectionVariables.get('topupTxnId'))));",
+                  "pm.test('Balance still 500 (not 1000)', () => pm.expect(pm.response.json().balanceAfter).to.eql(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.6 Send 120.50 to user 2 (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idemKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{walletBaseUrl}}/api/v1/transfers",
+              "host": [
+                "{{walletBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transfers"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"toWalletId\": {{walletIdB}},\n  \"amount\": 120.50\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('idemKey', 'transfer-' + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Type TRANSFER, status COMPLETED', () => { pm.expect(json.type).to.eql('TRANSFER'); pm.expect(json.status).to.eql('COMPLETED'); });",
+                  "pm.test('Sender balance is 379.5', () => pm.expect(json.balanceAfter).to.eql(379.5));",
+                  "pm.test('Receiver balance is NOT in the response', () => pm.expect(json).to.not.have.property('receiverBalance'));",
+                  "pm.collectionVariables.set('transferTxnId', json.transactionId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.7 Same transfer key again - replay (201, same transaction)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idemKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{walletBaseUrl}}/api/v1/transfers",
+              "host": [
+                "{{walletBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transfers"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"toWalletId\": {{walletIdB}},\n  \"amount\": 120.50\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Same transaction id', () => pm.expect(pm.response.json().transactionId).to.eql(Number(pm.collectionVariables.get('transferTxnId'))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.8 Same key, different amount (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idemKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{walletBaseUrl}}/api/v1/transfers",
+              "host": [
+                "{{walletBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transfers"
+              ]
+            },
+            "description": "A key may only be reused for the identical request.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"toWalletId\": {{walletIdB}},\n  \"amount\": 999.00\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.9 Insufficient funds (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "poor-{{$timestamp}}"
+              }
+            ],
+            "url": {
+              "raw": "{{walletBaseUrl}}/api/v1/transfers",
+              "host": [
+                "{{walletBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transfers"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"toWalletId\": {{walletIdB}},\n  \"amount\": 100000.00\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));",
+                  "pm.test('Clear message, no internals', () => { const t = pm.response.text(); pm.expect(pm.response.json().detail).to.eql('Insufficient funds'); pm.expect(t).to.not.match(/Exception/); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.10 Missing Idempotency-Key (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{walletBaseUrl}}/api/v1/transfers",
+              "host": [
+                "{{walletBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transfers"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"toWalletId\": {{walletIdB}},\n  \"amount\": 1.00\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.11 Invalid body (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "bad-{{$timestamp}}"
+              }
+            ],
+            "url": {
+              "raw": "{{walletBaseUrl}}/api/v1/transfers",
+              "host": [
+                "{{walletBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transfers"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"toWalletId\": -1,\n  \"amount\": 10.123\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Field errors listed', () => { const e = pm.response.json().errors; pm.expect(e).to.have.property('toWalletId'); pm.expect(e).to.have.property('amount'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.12 Unknown receiver wallet (404)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "ghost-{{$timestamp}}"
+              }
+            ],
+            "url": {
+              "raw": "{{walletBaseUrl}}/api/v1/transfers",
+              "host": [
+                "{{walletBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transfers"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"toWalletId\": 999999999,\n  \"amount\": 1.00\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.13 Send to yourself (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "self-{{$timestamp}}"
+              }
+            ],
+            "url": {
+              "raw": "{{walletBaseUrl}}/api/v1/transfers",
+              "host": [
+                "{{walletBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transfers"
+              ]
+            },
+            "description": "walletId was saved by request 4.2.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"toWalletId\": {{walletId}},\n  \"amount\": 1.00\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.14 Transfer without a token (401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "anon-{{$timestamp}}"
+              }
+            ],
+            "url": {
+              "raw": "{{walletBaseUrl}}/api/v1/transfers",
+              "host": [
+                "{{walletBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transfers"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"toWalletId\": {{walletIdB}},\n  \"amount\": 1.00\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.15 User 1 wallet shows 379.5 (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{walletBaseUrl}}/api/v1/wallets/me",
+              "host": [
+                "{{walletBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "wallets",
+                "me"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Balance 379.5 (money moved exactly once)', () => pm.expect(pm.response.json().balance).to.eql(379.5));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.16 User 2 wallet shows 120.5 (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{walletBaseUrl}}/api/v1/wallets/me",
+              "host": [
+                "{{walletBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "wallets",
+                "me"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenB}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Balance 120.5', () => pm.expect(pm.response.json().balance).to.eql(120.5));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6 - History (run folders 1, 4 and 5 first)",
+      "item": [
+        {
+          "name": "6.1 User 1 statement (200) - newest first",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{walletBaseUrl}}/api/v1/transactions",
+              "host": [
+                "{{walletBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transactions"
+              ]
+            },
+            "description": "Replays in folder 5 created no extra entries, so there are exactly two.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('Two entries: the transfer and the top-up', () => { pm.expect(j.items.length).to.eql(2); pm.expect(j.totalItems).to.eql(2); });",
+                  "pm.test('Newest first: the 120.50 debit', () => { const e = j.items[0]; pm.expect(e.entryType).to.eql('DEBIT'); pm.expect(e.amount).to.eql(120.5); pm.expect(e.balanceAfter).to.eql(379.5); });",
+                  "pm.test('Debit shows the receiver wallet', () => pm.expect(j.items[0].counterpartyWalletId).to.eql(Number(pm.collectionVariables.get('walletIdB'))));",
+                  "pm.test('Top-up is a CREDIT of 500 and hides the funding wallet', () => { const e = j.items[1]; pm.expect(e.transactionType).to.eql('TOPUP'); pm.expect(e.entryType).to.eql('CREDIT'); pm.expect(e.balanceAfter).to.eql(500); pm.expect(e.counterpartyWalletId).to.eql(null); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.2 User 2 statement (200) - only their own credit",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{walletBaseUrl}}/api/v1/transactions",
+              "host": [
+                "{{walletBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transactions"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenB}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('One entry: the received transfer', () => { pm.expect(j.items.length).to.eql(1); pm.expect(j.items[0].entryType).to.eql('CREDIT'); pm.expect(j.items[0].balanceAfter).to.eql(120.5); });",
+                  "pm.test('Counterparty is the sender wallet', () => pm.expect(j.items[0].counterpartyWalletId).to.eql(Number(pm.collectionVariables.get('walletId'))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.3 Page size 1, first page (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{walletBaseUrl}}/api/v1/transactions?page=0&size=1",
+              "host": [
+                "{{walletBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transactions"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j = pm.response.json();",
+                  "pm.test('One item, two pages, two in total', () => { pm.expect(j.items.length).to.eql(1); pm.expect(j.totalPages).to.eql(2); pm.expect(j.totalItems).to.eql(2); });",
+                  "pm.test('It is the newest entry', () => pm.expect(j.items[0].entryType).to.eql('DEBIT'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.4 Page size 1, second page (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{walletBaseUrl}}/api/v1/transactions?page=1&size=1",
+              "host": [
+                "{{walletBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transactions"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "size",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j = pm.response.json();",
+                  "pm.test('The older entry: the top-up', () => { pm.expect(j.items.length).to.eql(1); pm.expect(j.items[0].transactionType).to.eql('TOPUP'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.5 Size 0 (400)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{walletBaseUrl}}/api/v1/transactions?size=0",
+              "host": [
+                "{{walletBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transactions"
+              ],
+              "query": [
+                {
+                  "key": "size",
+                  "value": "0"
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.6 Size 101 (400)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{walletBaseUrl}}/api/v1/transactions?size=101",
+              "host": [
+                "{{walletBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transactions"
+              ],
+              "query": [
+                {
+                  "key": "size",
+                  "value": "101"
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.7 Statement without a token (401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{walletBaseUrl}}/api/v1/transactions",
+              "host": [
+                "{{walletBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transactions"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "7 - Gateway (run last: uses up the rate limit)",
+      "item": [
+        {
+          "name": "7.1 Gateway health (200)",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/actuator/health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.2 Rate limit returns 429 (Runner only)",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/v1/rate-limit-check"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const n = Number(pm.collectionVariables.get('rateCount') || 0) + 1;",
+                  "if (pm.response.code !== 429 && n < 65) {",
+                  "  pm.collectionVariables.set('rateCount', n);",
+                  "  pm.execution.setNextRequest(pm.info.requestId);",
+                  "} else {",
+                  "  pm.collectionVariables.unset('rateCount');",
+                  "  pm.test('429 with Retry-After', () => {",
+                  "    pm.response.to.have.status(429);",
+                  "    pm.response.to.have.header('Retry-After');",
+                  "  });",
+                  "}"
                 ]
               }
             }

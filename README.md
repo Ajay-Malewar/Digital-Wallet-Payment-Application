@@ -1,51 +1,56 @@
-
 # Digital Wallet & Payments Platform
 
-Java 21, Spring Boot 3, microservices with PostgreSQL, MySQL, Kafka, Redis and Qdrant. An AI support assistant (Spring AI + RAG) is added in a later phase.
+Java 21, Spring Boot 4.2, microservices with an API gateway, PostgreSQL, MySQL, Kafka, Redis and Qdrant, plus a local AI support assistant (Spring AI + Ollama + RAG).
 
 ## Status
-Phase 1 (Foundation): project structure, infrastructure, migrations, CI skeleton.
+Phases 1-6 complete: accounts and JWT, wallets and double-entry ledger, event-driven notifications, API gateway with rate limiting, AI assistant.
 
-## Quick start
+## Services
+| Service | Port | Data store |
+|---|---|---|
+| api-gateway | 8084 | Redis (rate limit counters) |
+| user-service | 8081 | MySQL `wallet_users` |
+| wallet-service | 8082 | PostgreSQL `wallet_ledger` |
+| notification-service | 8083 | PostgreSQL `wallet_notifications` |
+| assistant-service | 8085 | Qdrant (FAQ vectors) |
+
+Clients call the user, wallet and assistant APIs through the gateway at `http://localhost:8084`. It limits `/api/**` to 60 requests per minute per client IP.
+
+## AI assistant
+Install [Ollama](https://ollama.com/download), then pull the models:
+
 ```bash
-cp .env.example .env            # then edit the passwords
-docker compose up -d            # MySQL, PostgreSQL, Redis, Kafka, Qdrant
-mvn -B verify                   # build + tests (needs Docker for Testcontainers)
-
-# run services (two terminals)
-mvn -pl user-service spring-boot:run     # http://localhost:8081/actuator/health
-mvn -pl wallet-service spring-boot:run   # http://localhost:8082/actuator/health
+ollama pull llama3.2:3b
+ollama pull nomic-embed-text
 ```
-The default DB passwords in application.yml match .env.example; override with the USER_DB_* and WALLET_DB_* environment variables.
+
+`POST /api/v1/assistant/chat` with a JWT and `{"message": "What is my balance?"}`. It answers from the FAQ and can read your wallet and transactions. It cannot move money. Answers come from a small local model, so they can be wrong.
+
+## Run locally
+1. Copy the env file and edit the passwords: `cp .env.example .env`
+2. Start the infrastructure: `docker compose up -d`
+3. Start each service in its own terminal: `mvn -pl <service> spring-boot:run`
+   (`user-service`, `wallet-service`, `notification-service`, `assistant-service`, `api-gateway`)
+4. Check the wallet flow end to end: `.\scripts\smoke-test.ps1`
+5. API requests: import `docs/postman/Wallet-Platform.postman_collection.json` and use **Run collection**.
+
+The default DB passwords in `application.yml` match `.env.example`. If you change them, set `USER_DB_PASSWORD`, `WALLET_DB_PASSWORD` or `NOTIFICATION_DB_PASSWORD` in that service's terminal.
+
+## Tests
+`mvn -B verify` (needs Docker for Testcontainers)
 
 ## Structure
 ```
 wallet-platform/
-  pom.xml                 parent POM (Java 21, Spring Boot 3.5)
+  pom.xml                 parent POM (Java 21, Spring Boot 4.2)
   docker-compose.yml      local infrastructure
-  user-service/           accounts, KYC (MySQL)
+  api-gateway/            routing and rate limiting
+  user-service/           accounts, login, JWT (MySQL)
   wallet-service/         wallets, ledger, transfers (PostgreSQL)
-  docs/adr/               architecture decision records
+  notification-service/   Kafka consumer, notifications (PostgreSQL)
+  assistant-service/      AI support assistant
+  contracts/              event contracts
+  scripts/                smoke test
+  docs/                   ADRs, database schema, Postman collection
   .github/workflows/      CI
 ```
-
-## Run everything locally
-| Service | Port | Database |
-|---|---|---|
-| user-service | 8081 | MySQL `wallet_users` |
-| wallet-service | 8082 | PostgreSQL `wallet_ledger` |
-| notification-service | 8083 | PostgreSQL `wallet_notifications` |
-
-1. `docker compose up -d`
-2. Start each service in its own terminal with its database password set
-   (`USER_DB_PASSWORD`, `WALLET_DB_PASSWORD`, `NOTIFICATION_DB_PASSWORD`):
-   `mvn -pl <service> spring-boot:run`
-3. Check everything works end to end: `.\scripts\smoke-test.ps1`
-4. API requests: import `docs/postman/Wallet-Platform.postman_collection.json`.
-
-Tests: `mvn -B verify` (needs Docker for Testcontainers).
-
-
-
-# Digital-Wallet-Payment-Application
-
