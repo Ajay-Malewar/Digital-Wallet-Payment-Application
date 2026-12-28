@@ -1,0 +1,10 @@
+server:
+  port: 8085
+spring:
+  application:
+    name: assistant-service
+  ai:
+    ollama:
+      base-url: http://localhost:11434
+      chat:
+        model: llama3.2:3b

@@ -16,3 +16,7 @@ spring:
               uri: ${WALLET_SERVICE_URL:http://localhost:8082}
               predicates:
                 - Path=/api/v1/wallets/**,/api/v1/transfers/**,/api/v1/transactions/**
+            - id: assistant-service
+              uri: ${ASSISTANT_SERVICE_URL:http://localhost:8085}
+              predicates:
+                - Path=/api/v1/assistant/**

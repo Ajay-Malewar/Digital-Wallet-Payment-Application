@@ -22,6 +22,7 @@
     <module>wallet-service</module>
     <module>notification-service</module>
     <module>api-gateway</module>
+    <module>assistant-service</module>
   </modules>
 
   <properties>
