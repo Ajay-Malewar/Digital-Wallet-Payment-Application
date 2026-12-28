@@ -7,6 +7,12 @@ x-logging: &default-logging
     max-size: "10m"
     max-file: "3"
 
+x-app: &app
+  profiles: [apps]
+  logging: *default-logging
+
+x-java: &java "-Duser.timezone=UTC -Xmx256m"
+
 services:
   mysql:
     image: mysql:8.4
@@ -49,7 +55,7 @@ services:
       interval: 10s
       timeout: 3s
       retries: 10
-    command: ["redis-server", "--loglevel", "verbose"]  
+    command: ["redis-server", "--loglevel", "verbose"]
 
   kafka:
     image: apache/kafka:3.9.0
@@ -58,10 +64,10 @@ services:
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
-      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_LISTENERS: PLAINTEXT://:9092,INTERNAL://:29092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092,INTERNAL://kafka:29092
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,INTERNAL:PLAINTEXT
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
@@ -74,6 +80,71 @@ services:
     volumes: [qdrant_data:/qdrant/storage]
     environment:
       QDRANT__LOG_LEVEL: DEBUG
+
+  user-service:
+    <<: *app
+    build: { context: ., args: { MODULE: user-service } }
+    ports: ["8081:8081"]
+    environment:
+      JAVA_TOOL_OPTIONS: *java
+      USER_DB_URL: jdbc:mysql://mysql:3306/wallet_users
+      USER_DB_PASSWORD: ${MYSQL_PASSWORD}
+      APP_JWT_SECRET: ${APP_JWT_SECRET:-}
+    depends_on:
+      mysql: { condition: service_healthy }
+
+  wallet-service:
+    <<: *app
+    build: { context: ., args: { MODULE: wallet-service } }
+    ports: ["8082:8082"]
+    environment:
+      JAVA_TOOL_OPTIONS: *java
+      WALLET_DB_URL: jdbc:postgresql://postgres:5432/wallet_ledger
+      WALLET_DB_PASSWORD: ${POSTGRES_PASSWORD}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      APP_JWT_SECRET: ${APP_JWT_SECRET:-}
+    depends_on:
+      postgres: { condition: service_healthy }
+      kafka: { condition: service_started }
+
+  notification-service:
+    <<: *app
+    build: { context: ., args: { MODULE: notification-service } }
+    ports: ["8083:8083"]
+    environment:
+      JAVA_TOOL_OPTIONS: *java
+      NOTIFICATION_DB_URL: jdbc:postgresql://postgres:5432/wallet_notifications
+      NOTIFICATION_DB_PASSWORD: ${POSTGRES_PASSWORD}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+    depends_on:
+      postgres: { condition: service_healthy }
+      kafka: { condition: service_started }
+
+  assistant-service:
+    <<: *app
+    build: { context: ., args: { MODULE: assistant-service } }
+    ports: ["8085:8085"]
+    environment:
+      JAVA_TOOL_OPTIONS: *java
+      APP_JWT_SECRET: ${APP_JWT_SECRET:-}
+      APP_WALLET_URL: http://wallet-service:8082
+      SPRING_AI_OLLAMA_BASE_URL: http://host.docker.internal:11434
+      SPRING_AI_VECTORSTORE_QDRANT_HOST: qdrant
+    depends_on:
+      qdrant: { condition: service_started }
+
+  api-gateway:
+    <<: *app
+    build: { context: ., args: { MODULE: api-gateway } }
+    ports: ["8084:8084"]
+    environment:
+      JAVA_TOOL_OPTIONS: *java
+      USER_SERVICE_URL: http://user-service:8081
+      WALLET_SERVICE_URL: http://wallet-service:8082
+      ASSISTANT_SERVICE_URL: http://assistant-service:8085
+      SPRING_DATA_REDIS_HOST: redis
+    depends_on:
+      redis: { condition: service_healthy }
 
 volumes:
   mysql_data:
