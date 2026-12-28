@@ -18,10 +18,10 @@ import com.nimbusds.jose.jwk.source.ImmutableSecret;
 
 @Configuration
 public class JwtConfig {
-    
-   @Bean
+
+    @Bean
     SecretKey jwtSecretKey(
-            @Value("${app.jwt.secret:dev-only-secret-change-me-use-32-plus-bytes!!}") String secret) {
+            @Value("${app.jwt.secret}") String secret) {
         byte[] bytes = secret.getBytes(StandardCharsets.UTF_8);
         if (bytes.length < 32) {
             throw new IllegalStateException("JWT secret must be at least 32 bytes for HS256");
@@ -29,17 +29,16 @@ public class JwtConfig {
         return new SecretKeySpec(bytes, "HmacSHA256");
     }
 
-       @Bean
-        JwtEncoder jwtEncoder(SecretKey jwtSecretKey) {
+    @Bean
+    JwtEncoder jwtEncoder(SecretKey jwtSecretKey) {
         return new NimbusJwtEncoder(new ImmutableSecret<>(jwtSecretKey));
     }
-    
-        @Bean
-        JwtDecoder jwtDecoder(SecretKey jwtSecretKey) {
-        return NimbusJwtDecoder.withSecretKey(jwtSecretKey)
-            .macAlgorithm(MacAlgorithm.HS256)
-            .build();
-    }  
 
+    @Bean
+    JwtDecoder jwtDecoder(SecretKey jwtSecretKey) {
+        return NimbusJwtDecoder.withSecretKey(jwtSecretKey)
+                .macAlgorithm(MacAlgorithm.HS256)
+                .build();
+    }
 
 }
