@@ -9,11 +9,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walletplatform.notification.event.TransferCompletedEvent;
 import com.walletplatform.notification.exception.InvalidEventException;
 import com.walletplatform.notification.service.NotificationService;
+
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 @Component
 public class TransferEventListener {
@@ -21,10 +22,10 @@ public class TransferEventListener {
     private static final Logger log = LoggerFactory.getLogger(TransferEventListener.class);
     private static final String EXPECTED_TYPE = "TransferCompleted";
 
-    private final ObjectMapper mapper;
+    private final JsonMapper mapper;
     private final NotificationService notifications;
 
-    public TransferEventListener(ObjectMapper mapper, NotificationService notifications) {
+    public TransferEventListener(JsonMapper mapper, NotificationService notifications) {
         this.mapper = mapper;
         this.notifications = notifications;
     }
@@ -50,7 +51,7 @@ public class TransferEventListener {
         TransferCompletedEvent event;
         try {
             event = mapper.readValue(json, TransferCompletedEvent.class);
-        } catch (JsonProcessingException | IllegalArgumentException e) {
+        } catch (JacksonException | IllegalArgumentException e) {
             throw new InvalidEventException("Event payload is not valid JSON");
         }
         if (event == null || !event.isValid()) {
