@@ -27,10 +27,11 @@ public class SecurityConfig {
         return http.build();
     }
 
-    @Bean
+       @Bean
     JwtDecoder jwtDecoder(
-            @Value("${app.jwt.secret:dev-only-secret-change-me-use-32-plus-bytes!!}") String secret) {
+            @Value("${app.jwt.secret}") String secret) {
         var key = new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
         return NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
     }
+
 }
