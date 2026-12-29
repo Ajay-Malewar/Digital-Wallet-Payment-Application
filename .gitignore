@@ -6,3 +6,6 @@ target/
 *.log
 .DS_Store
 logs/
+
+node_modules/
+dist/

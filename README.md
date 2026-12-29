@@ -1,11 +1,11 @@
 # Digital Wallet & Payments Platform
 
-Java 21 and Spring Boot 4.2 microservices with a double-entry ledger, event-driven notifications, an API gateway and a local AI support assistant.
+A full-stack digital wallet: Java 21 and Spring Boot 4.2 microservices with a React frontend, a double-entry ledger, event-driven notifications, an API gateway and a local AI support assistant.
 
 ## Architecture
 ```mermaid
 flowchart LR
-    C[Client] --> G[api-gateway :8084]
+    C[React app :5173] --> G[api-gateway :8084]
     G --> R[(Redis)]
     G --> U[user-service :8081]
     G --> W[wallet-service :8082]
@@ -29,15 +29,6 @@ flowchart LR
 
 Decisions are recorded in [`docs/adr`](docs/adr).
 
-## API documentation
-| Service | Swagger UI |
-|---|---|
-| user-service | http://localhost:8081/swagger-ui.html |
-| wallet-service | http://localhost:8082/swagger-ui.html |
-| assistant-service | http://localhost:8085/swagger-ui.html |
-
-Log in through the user page, then click **Authorize** and paste the `accessToken`. The docs pages are public, so disable them in a real deployment.
-
 ## Setup
 1. Copy the env file and edit the passwords: `cp .env.example .env`
 2. Set `APP_JWT_SECRET` to a random value of 32+ characters (needed by user, wallet and assistant services).
@@ -49,7 +40,7 @@ Log in through the user page, then click **Authorize** and paste the `accessToke
 docker exec wallet-postgres psql -U wallet_user -d wallet_ledger -c "CREATE DATABASE wallet_notifications"
 ```
 
-## Run
+## Run the backend
 Everything in Docker (stop Maven-run services first):
 
 ```bash
@@ -59,18 +50,39 @@ docker compose --profile apps down        # stop; keeps your data
 
 Or run each service with Maven: `mvn -pl <service> spring-boot:run`. If you changed the DB passwords, set `USER_DB_PASSWORD`, `WALLET_DB_PASSWORD` or `NOTIFICATION_DB_PASSWORD`.
 
+## Run the frontend
+Needs Node.js 22 LTS. With the backend running:
+
+```bash
+cd wallet-ui
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. You can register, log in, add money, send money, view history and ask the assistant. The dev server forwards `/api` to the gateway. A page refresh logs you out, as the token is kept only in memory.
+
+## API documentation
+| Service | Swagger UI |
+|---|---|
+| user-service | http://localhost:8081/swagger-ui.html |
+| wallet-service | http://localhost:8082/swagger-ui.html |
+| assistant-service | http://localhost:8085/swagger-ui.html |
+
+Log in through the user page, then click **Authorize** and paste the `accessToken`. The docs pages are public, so disable them in a real deployment.
+
 ## 5-minute demo
-1. Start everything, then run `.\scripts\smoke-test.ps1`. It covers register, top-up, transfer, replay, notifications and balances.
-2. Import `docs/postman/Wallet-Platform.postman_collection.json` into Postman and use **Run collection**.
-3. Show the replayed transfer (request 5.7): same transaction, no double payment.
-4. Ask the assistant (7.2-7.4) an FAQ question, your balance, and to send money.
-5. Show the rate limit returning 429 (folder 8).
+1. Start the backend and frontend.
+2. Register two users in the app and note the second user's wallet ID.
+3. As the first user, add money, send some to the second wallet and show the history.
+4. Ask the assistant for your balance, then ask it to send money.
+5. In Postman, run the collection in `docs/postman` to show the replayed transfer (5.7) and the rate limit (folder 8).
 
 ## Tests
-`mvn -B verify` (needs Docker for Testcontainers). CI runs it on pull requests.
+`mvn -B verify` (needs Docker for Testcontainers). CI runs it on pull requests. `.\scripts\smoke-test.ps1` checks the running system end to end.
 
 ## Structure
 ```
+wallet-ui/              React frontend (Vite)
 api-gateway/            routing and rate limiting
 user-service/           accounts, login, JWT
 wallet-service/         wallets, ledger, transfers
