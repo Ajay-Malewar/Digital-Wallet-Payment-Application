@@ -1,0 +1,170 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { api } from './api.js'
+
+// Runs a form submit and shows any error
+function Form({ title, button, done, onSubmit, children }) {
+  const [ok, setOk] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function submit(e) {
+    e.preventDefault()
+    const form = e.currentTarget
+    setError('')
+    setOk('')
+    setBusy(true)
+    try {
+      await onSubmit(Object.fromEntries(new FormData(form)))
+      form.reset()
+      setOk(done || '')
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <form className="card" onSubmit={submit}>
+      <h2>{title}</h2>
+      {children}
+      <button disabled={busy}>{busy ? 'Please wait…' : button}</button>
+      {error && <p className="error">{error}</p>}
+      {ok && <p className="ok">✓ {ok}</p>}
+    </form>
+  )
+}
+
+function Auth({ onLogin }) {
+  const [register, setRegister] = useState(false)
+  async function submit(v) {
+    if (register) await api('/auth/register', { body: v })
+    const login = await api('/auth/login', { body: { email: v.email, password: v.password } })
+    onLogin(login.accessToken)
+  }
+  return (
+    <>
+      <Form title={register ? 'Create account' : 'Log in'} button={register ? 'Register' : 'Log in'} onSubmit={submit}>
+        {register && <input name="fullName" placeholder="Full name" required />}
+        {register && <input name="phone" placeholder="Phone, e.g. +919876543210" required />}
+        <input name="email" type="email" placeholder="Email" required />
+        <input name="password" type="password" placeholder="Password" required />
+      </Form>
+      <button className="link" onClick={() => setRegister(!register)}>
+        {register ? 'I already have an account' : 'Create an account'}
+      </button>
+    </>
+  )
+}
+
+function Dashboard({ token }) {
+  const [wallet, setWallet] = useState()
+  const [items, setItems] = useState([])
+  const [chat, setChat] = useState([])
+  const [tab, setTab] = useState('Send')
+  const [copied, setCopied] = useState(false)
+  const [error, setError] = useState('')
+  const pending = useRef({})
+
+  const refresh = useCallback(async () => {
+    try {
+      setWallet(await api('/wallets/me', { token }))
+      setItems((await api('/transactions?size=10', { token })).items)
+      setError('')
+    } catch (err) {
+      setError(err.message)
+    }
+  }, [token])
+
+  useEffect(() => { refresh() }, [refresh])
+
+  // Retrying the same payment reuses its key, so money moves only once
+  async function pay(path, body) {
+    const id = path + JSON.stringify(body)
+    pending.current[id] ??= crypto.randomUUID()
+    await api(path, { token, body, key: pending.current[id] })
+    delete pending.current[id]
+    await refresh()
+  }
+
+  return (
+    <>
+      <div className="hero">
+        <span>Available balance</span>
+        <p className="balance">{wallet ? `${wallet.currency} ${Number(wallet.balance).toFixed(2)}` : '…'}</p>
+        {wallet && (
+          <button onClick={() => navigator.clipboard.writeText(String(wallet.id)).then(() => setCopied(true))}>
+            {copied ? '✓ Copied' : `Wallet ID ${wallet.id} · Copy`}
+          </button>
+        )}
+      </div>
+      {error && <p className="error">{error}</p>}
+      <nav>
+        {Object.entries({ Send: '💸', 'Top up': '➕', History: '🧾', Assistant: '💬' }).map(([name, icon]) => (
+          <button key={name} className={tab === name ? 'active' : ''} onClick={() => setTab(name)}>
+            <span>{icon}</span>{name}
+          </button>
+        ))}
+      </nav>
+      <div hidden={tab !== 'Top up'}>
+        <Form title="Add money" button="Add money" done="Money added"
+          onSubmit={(v) => pay('/wallets/me/topup', { amount: Number(v.amount) })}>
+          <input name="amount" type="number" min="0.01" step="0.01" placeholder="Amount" required />
+          <div className="chips">
+            {[100, 500, 1000].map((n) => (
+              <button type="button" key={n} onClick={(e) => { e.currentTarget.form.amount.value = n }}>+{n}</button>
+            ))}
+          </div>
+        </Form>
+      </div>
+      <div hidden={tab !== 'Send'}>
+        <Form title="Send money" button="Send now" done="Money sent"
+          onSubmit={(v) => pay('/transfers', { toWalletId: Number(v.to), amount: Number(v.amount) })}>
+          <label>To wallet ID<input name="to" type="number" min="1" placeholder="e.g. 12" required /></label>
+          <label>Amount<input name="amount" type="number" min="0.01" step="0.01" placeholder="0.00" required /></label>
+        </Form>
+      </div>
+      <div className="card" hidden={tab !== 'History'}>
+        <h2>Recent transactions</h2>
+        {items.length === 0 && <p className="muted">No transactions yet. Add money to get started.</p>}
+        {items.map((t) => (
+          <div className="row" key={t.transactionId}>
+            <span className={`icon ${t.entryType === 'DEBIT' ? 'out' : 'in'}`}>{t.entryType === 'DEBIT' ? '↑' : '↓'}</span>
+            <div>
+              <strong>{t.transactionType === 'TOPUP' ? 'Money added' : t.entryType === 'DEBIT'
+                ? `Sent to wallet ${t.counterpartyWalletId}` : `Received from wallet ${t.counterpartyWalletId}`}</strong>
+              <small>{new Date(t.createdAt).toLocaleString()}</small>
+            </div>
+            <strong className={t.entryType === 'DEBIT' ? 'out' : 'in'}>
+              {t.entryType === 'DEBIT' ? '−' : '+'}{Number(t.amount).toFixed(2)}
+            </strong>
+          </div>
+        ))}
+      </div>
+      <div hidden={tab !== 'Assistant'}>
+        <Form title="Ask the assistant" button="Ask"
+          onSubmit={async (v) => {
+            const { reply } = await api('/assistant/chat', { token, body: v })
+            setChat((c) => [...c, { q: v.message, a: reply }])
+          }}>
+          {chat.length === 0 && <p className="muted">Try “What is my balance?”</p>}
+          {chat.map((m, i) => (
+            <div className="chat" key={i}><p className="me">{m.q}</p><p>{m.a}</p></div>
+          ))}
+          <input name="message" placeholder="Type your question" autoComplete="off" required />
+        </Form>
+      </div>
+    </>
+  )
+}
+
+export default function App() {
+  const [token, setToken] = useState('')
+  return (
+    <main>
+      <header>
+        <h1>👛 Digital Wallet</h1>
+        {token && <button className="link" onClick={() => setToken('')}>Log out</button>}
+      </header>
+      {token ? <Dashboard token={token} /> : <Auth onLogin={setToken} />}
+    </main>
+  )
+}
