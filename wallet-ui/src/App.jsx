@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from './api.js'
 
+// State that survives a page refresh (kept per browser tab)
+function useSaved(name, start) {
+  const [value, setValue] = useState(() => sessionStorage.getItem(name) ?? start)
+  useEffect(() => { sessionStorage.setItem(name, value) }, [name, value])
+  return [value, setValue]
+}
+
 // Runs a form submit and shows any error
 function Form({ title, button, done, onSubmit, children }) {
   const [ok, setOk] = useState('')
@@ -55,11 +62,11 @@ function Auth({ onLogin }) {
   )
 }
 
-function Dashboard({ token }) {
+function Dashboard({ token, onExpire }) {
   const [wallet, setWallet] = useState()
   const [items, setItems] = useState([])
   const [chat, setChat] = useState([])
-  const [tab, setTab] = useState('Send')
+  const [tab, setTab] = useSaved('tab', 'Send')
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState('')
   const pending = useRef({})
@@ -70,11 +77,17 @@ function Dashboard({ token }) {
       setItems((await api('/transactions?size=10', { token })).items)
       setError('')
     } catch (err) {
-      setError(err.message)
+      if (err.message.includes('(401)')) onExpire() // token expired
+      else setError(err.message)
     }
-  }, [token])
+  }, [token, onExpire])
 
-  useEffect(() => { refresh() }, [refresh])
+  // Load now, then every 10 seconds so money from others shows up
+  useEffect(() => {
+    refresh()
+    const timer = setInterval(refresh, 10000)
+    return () => clearInterval(timer)
+  }, [refresh])
 
   // Retrying the same payment reuses its key, so money moves only once
   async function pay(path, body) {
@@ -157,14 +170,15 @@ function Dashboard({ token }) {
 }
 
 export default function App() {
-  const [token, setToken] = useState('')
+  const [token, setToken] = useSaved('token', '')
+  const logout = useCallback(() => setToken(''), [setToken])
   return (
     <main>
       <header>
         <h1>👛 Digital Wallet</h1>
-        {token && <button className="link" onClick={() => setToken('')}>Log out</button>}
+        {token && <button className="link" onClick={logout}>Log out</button>}
       </header>
-      {token ? <Dashboard token={token} /> : <Auth onLogin={setToken} />}
+      {token ? <Dashboard token={token} onExpire={logout} /> : <Auth onLogin={setToken} />}
     </main>
   )
 }
