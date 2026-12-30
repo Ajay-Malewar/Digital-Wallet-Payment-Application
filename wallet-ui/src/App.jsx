@@ -62,6 +62,36 @@ function Auth({ onLogin }) {
   )
 }
 
+// Built from real data, so the AI model cannot change the numbers
+function HistoryTable({ rows }) {
+  if (rows.length === 0) return <p>No transactions yet.</p>
+  const cell = { padding: '6px 4px', borderBottom: '1px solid #ddd', textAlign: 'left', whiteSpace: 'nowrap' }
+  return (
+    <div style={{ overflowX: 'auto', minWidth: 0 }}>
+      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+        <thead>
+          <tr>{['Txn ID', 'Date', 'Time', 'Sender', 'Amount'].map((h) => <th key={h} style={cell}>{h}</th>)}</tr>
+        </thead>
+        <tbody>
+          {rows.map((t) => {
+            const out = t.entryType === 'DEBIT'
+            const date = new Date(t.createdAt)
+            return (
+              <tr key={t.transactionId}>
+                <td style={cell}>{t.transactionId}</td>
+                <td style={cell}>{date.toLocaleDateString('en-GB')}</td>
+                <td style={cell}>{date.toLocaleTimeString('en-IN')}</td>
+                <td style={cell}>{t.transactionType === 'TOPUP' ? 'Top-up' : out ? 'You' : `Wallet ${t.counterpartyWalletId}`}</td>
+                <td style={cell} className={out ? 'out' : 'in'}>{out ? '−' : '+'}{Number(t.amount).toFixed(2)}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
 function Dashboard({ token, onExpire }) {
   const [wallet, setWallet] = useState()
   const [items, setItems] = useState([])
@@ -155,12 +185,20 @@ function Dashboard({ token, onExpire }) {
       <div hidden={tab !== 'Assistant'}>
         <Form title="Ask the assistant" button="Ask"
           onSubmit={async (v) => {
+            const q = v.message
+            // "last 3 transactions", "show my history" and similar get a table
+            if (/\b(last|recent|show|list|my)\b|history|statement/i.test(q) && /tra\w*ction|history|statement/i.test(q)) {
+              const size = Math.min(Math.max(Number(q.match(/\d+/)?.[0]) || 5, 1), 100)
+              const { items } = await api(`/transactions?size=${size}`, { token })
+              setChat((c) => [...c, { q, rows: items }])
+              return
+            }
             const { reply } = await api('/assistant/chat', { token, body: v })
-            setChat((c) => [...c, { q: v.message, a: reply }])
+            setChat((c) => [...c, { q, a: reply }])
           }}>
           {chat.length === 0 && <p className="muted">Try “What is my balance?”</p>}
           {chat.map((m, i) => (
-            <div className="chat" key={i}><p className="me">{m.q}</p><p>{m.a}</p></div>
+            <div className="chat" key={i}><p className="me">{m.q}</p>{m.rows ? <HistoryTable rows={m.rows} /> : <p>{m.a}</p>}</div>
           ))}
           <input name="message" placeholder="Type your question" autoComplete="off" required />
         </Form>
